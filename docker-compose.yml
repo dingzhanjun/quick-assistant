@@ -30,7 +30,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     logging: *logging
     mem_limit: 512m
@@ -50,7 +50,7 @@ services:
   # Scheduled database backups, no host cron needed. Writes verified dumps to ./backups and keeps the
   # newest BACKUP_KEEP. Copy them off this server (see DEPLOY.md); a backup on the same disk is not enough.
   backup:
-    image: postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     logging: *logging
     mem_limit: 256m
@@ -71,7 +71,7 @@ services:
 
   # Daily purge of caller phone numbers older than RETENTION_CALLER_DAYS (default 90). Script: `retention_sh` under configs at the bottom.
   retention:
-    image: postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     logging: *logging
     mem_limit: 128m
