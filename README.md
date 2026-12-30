@@ -245,6 +245,60 @@ set it up under **Settings, Kitchen printing**: [docs/PRINTER_MANUAL.md](docs/PR
 When it works, run through the **go-live checklist** at the end of [docs/SYSTEM_SETUP.md](docs/SYSTEM_SETUP.md) (backups copied off the server,
 uptime monitor, spending alerts, privacy policy).
 
+### Optional: deploy behind a Cloudflare Tunnel
+
+#### What it is
+
+[Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) is a small program, `cloudflared`, that runs next
+to your app and opens an **outbound** connection from your server to Cloudflare. Visitors connect to Cloudflare; Cloudflare sends their requests
+back through that already-open connection to your web app. Nothing connects *in* to your server, so you don't open ports 80/443 and you don't
+need Caddy. In this project it is one more container in `docker-compose.yml`, switched on with `COMPOSE_PROFILES=tunnel` (instead of `caddy`).
+
+```
+Browser --HTTPS--> Cloudflare edge <==outbound tunnel== cloudflared (container) --> web:3000
+```
+
+Phone calls do not use the tunnel: the voice agent talks to LiveKit and to the web app over the internal Docker network.
+
+#### Why use it
+
+| Benefit | What it means for you |
+|---|---|
+| **Your server's IP stays hidden** | DNS points at Cloudflare, not at your machine, so attackers can't hit the server directly or scan it. Cloudflare's DDoS protection and WAF sit in front. |
+| **No open inbound ports** | The firewall can allow only SSH (or nothing, with a different way in). Less attack surface than exposing 80/443. |
+| **Free, managed HTTPS** | Cloudflare issues and renews the certificate at its edge. No Let's Encrypt, no renewal jobs, no expired-certificate outages, no port 80 needed for challenges. |
+| **Works behind NAT** | A server at home or in the restaurant, behind a router you don't control or on a carrier-grade NAT, with no public IP and no port forwarding, still works. |
+| **Dynamic IP doesn't matter** | If the server's IP changes there is no DNS to update; the tunnel simply reconnects. |
+| **Extra locks, free** | WAF rules (this project blocks `/api/agent/*` publicly) and optional Cloudflare Access (e.g. only your email can open `/admin`). |
+
+Trade-offs: Cloudflare terminates TLS, so it can technically see the traffic (including login cookies); your site depends on Cloudflare being up
+(a Caddy setup depends only on your server); and your domain's DNS must be on Cloudflare (the free plan is enough).
+
+#### How to set one up
+
+1. **Put your domain on Cloudflare.** Create a free account, add the domain, and change the nameservers at your registrar to the ones Cloudflare gives you.
+2. **Create the tunnel.** In the Cloudflare dashboard open **Zero Trust → Networks → Tunnels → Create a tunnel**, type **Cloudflared**, and give it a name.
+   Copy the **token** (the long string in the install command it shows). Skip the "install connector" step: the `cloudflared` container is the connector.
+3. **Add a public hostname** to the tunnel: your domain (e.g. `orders.myrestaurant.com`), service type **HTTP**, URL **`web:3000`**. Cloudflare creates the
+   proxied DNS record for you; you don't add an A record.
+4. **Block the agent API from the internet.** In **Security → WAF → Custom rules** add: *URI Path starts with `/api/agent`* → **Block**. The agent reaches
+   that API over the internal network, so nothing legitimate needs it from outside (the API key still protects it either way).
+5. **Configure `.env`** on the server:
+
+   ```bash
+   DOMAIN=orders.myrestaurant.com
+   COMPOSE_PROFILES=tunnel
+   CLOUDFLARE_TUNNEL_TOKEN=<the token from step 2>   # a secret: treat it like a password
+   AUTH_IP_HEADER=cf-connecting-ip                    # real visitor IPs for login rate limits
+   ```
+
+6. **Start it:** `docker compose up -d`. The tunnel shows as *Healthy* in the dashboard and `curl https://your-domain/api/health` answers `{"ok":true}`.
+7. **Lock down the server** (optional but the point of the exercise): `sudo ufw allow OpenSSH && sudo ufw enable`, with no 80/443 rule.
+8. **Optional:** add a Cloudflare Access policy for `/admin*` so only your email can reach the platform admin page.
+
+If you use Resend for email, keep its SPF/DKIM DNS records as **DNS only** (grey cloud), not proxied. More detail and notes: [docs/DEPLOY.md](docs/DEPLOY.md),
+"Cloudflare Tunnel setup". Automatic GitHub deploys over SSH can't reach a server behind NAT; see "Automatic deploys" there.
+
 ### Keeping it running
 
 | Task | How |
