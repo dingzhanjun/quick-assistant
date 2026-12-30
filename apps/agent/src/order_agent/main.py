@@ -307,7 +307,8 @@ RULES
 {after_submit}
 - ENDING THE CALL: when the caller says goodbye, bye, "that's all", "no thanks", or otherwise makes clear they are
   done or do not want to order, say ONE short goodbye and call end_call in that same turn. That is what hangs up
-  the phone: without it the line stays open. Never keep chatting after a goodbye, never ask another question, and
+  the phone: without it the line stays open. Say goodbye ONCE: speak it, call end_call, and say nothing more after
+  the tool returns (never a second goodbye or "thank you"). Never keep chatting after a goodbye, never ask another question, and
   never call end_call while the caller is still ordering or asking something. {end_call_note}
 {restaurant_line}- TALKING TO A PERSON: if the caller asks for a human, a person, staff or the manager, call transfer_to_human
   right away; do not try to talk them out of it. (Pressing 0 on the keypad does the same without you.)
@@ -568,13 +569,18 @@ class OrderAgent(Agent):
     @function_tool
     async def end_call(self, ctx: RunContext) -> str:
         """Hang up the phone. Call this when the conversation is over: the caller said goodbye / bye / that is all /
-        no thanks, or clearly does not want to order. Say your short goodbye in the same turn."""
+        no thanks, or clearly does not want to order. Speak your ONE short goodbye in the same turn, then call this."""
         transfer = self.call.transfer
         if transfer is not None and getattr(transfer, "active", False):
             return "The caller is being transferred to a person. Say nothing more."
         if self.on_order_submitted:
             self.on_order_submitted()  # arms the hang-up: the line drops once your goodbye has been spoken
-        return "The call is ending. Say ONE very short goodbye sentence now (no question). Do not say anything else."
+        # The prompt makes the model speak its goodbye in the same turn as this call; asking for another one here
+        # is what made callers hear "goodbye" twice. Only a model that said nothing yet may still say it now.
+        return (
+            "The call is ending. If you already said goodbye in this turn, say NOTHING more (no second goodbye, "
+            "no thanks, no question). Only if you have said nothing at all in this turn, say ONE very short goodbye."
+        )
 
     @function_tool
     async def transfer_to_human(self, ctx: RunContext) -> str:

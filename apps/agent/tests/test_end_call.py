@@ -14,7 +14,7 @@ def test_end_call_arms_the_hangup_and_asks_for_one_short_goodbye():
     armed = []
     a = m.OrderAgent("+1", MENU, call=CallInfo("r", "+15551234567"), on_order_submitted=lambda: armed.append(1))
     out = run(a.end_call(None))
-    assert armed == [1] and "ONE very short goodbye" in out
+    assert armed == [1] and "NOTHING more" in out
 
 
 def test_end_call_does_nothing_during_a_transfer():
